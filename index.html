@@ -1,0 +1,2189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>石材汇 - 石圈全面版</title>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            black: '#1a1a1a', 
+                            gray: '#f5f5f5',  
+                            red: '#ff2442',   
+                            gold: '#c5a028',  
+                            line: '#e6e6e6'
+                        }
+                    },
+                    boxShadow: {
+                        'nav': '0 -1px 10px rgba(0,0,0,0.05)',
+                        'float': '0 4px 20px rgba(0,0,0,0.15)'
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.2s ease-out',
+                        'slide-left': 'slideLeft 0.3s ease-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideLeft: { '0%': { transform: 'translateX(100%)' }, '100%': { transform: 'translateX(0)' } },
+                        slideUp: { '0%': { transform: 'translateY(100%)' }, '100%': { transform: 'translateY(0)' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 确保所有内容在最大宽度480px的手机屏幕内居中 */
+        body { 
+            background-color: #ffffff; 
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; 
+            color: #1a1a1a; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+        #root { 
+            max-width: 480px; 
+            margin: 0 auto; 
+            min-height: 100vh; 
+            position: relative; 
+            background: #fff; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.05); 
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        
+        .diamond-btn {
+            transform: rotate(45deg);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .diamond-icon {
+            transform: rotate(-45deg);
+        }
+        
+        /* Safe Area Support */
+        .pb-safe { padding-bottom: constant(safe-area-inset-bottom); padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        // --- Mock Data ---
+        const MOCK_USER = {
+            id: 'current_user',
+            name: '李建材',
+            role: 'buyer', // buyer (业主/小白), supplier (同行/供应商), specialist (专员)
+            avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Felix'
+        };
+
+        const MOCK_FEED_INITIAL = [
+            { id: 1, type: 'post', user: '云浮石材严选', role: 'supplier', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=YF', content: '新到一批顶级意大利鱼肚白，纹理如水墨晕染，适合高端别墅背景墙。现货库存充足，欢迎同行调货！#大理石 #鱼肚白', images: ['https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=600&auto=format&fit=crop', 'https://images.unsplash.com/photo-1600607686527-6fb886090705?q=80&w=600&auto=format&fit=crop'], time: '10分钟前', location: '云浮 · 国际石材城', likes: 45, commentsCount: 12, isFollowed: true, tags: ['鱼肚白', '别墅'], comments: [] },
+            { id: 2, type: 'quote', user: '张设计-专注豪宅', role: 'designer', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Zhang', content: '【急寻报价】类似这种纹理的灰色系大理石，地面铺贴2000平米。工期紧，有货的私信报个价！', images: ['https://images.unsplash.com/photo-1615529182904-14819c35db37?q=80&w=600&auto=format&fit=crop'], time: '1小时前', location: '上海 · 黄浦', likes: 8, commentsCount: 24, isFollowed: true, tags: ['灰色大理石', '工程'], comments: [] },
+            { id: 3, type: 'local', user: '老王石业', role: 'supplier', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=LW', content: '本地工厂直销：芝麻黑，路沿石，大量现货。同城可免费送样。', images: [], time: '2小时前', location: '云浮 · 工业园', likes: 2, commentsCount: 0, isFollowed: false, tags: ['芝麻黑', '路沿石'], comments: [] },
+        ];
+
+        const MOCK_SPECIALISTS = [
+            { id: 1, name: '小石', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Specialist1', tags: ['比价', '验货'], rating: 4.9, completed: 88, desc: '您的私人石材顾问。不懂行？怕被坑？我来帮您把关品质与价格。' },
+        ];
+        
+        const MOCK_ORDERS = [
+            {id: '10293', title: '意大利鱼肚白大板', status: '待付款', amount: '¥12,800', img: MOCK_FEED_INITIAL[0].images[0], progress: 10, total: 5, steps: ['下单', '付款', '备货', '发货', '收货'], currentStep: 2},
+        ];
+
+        // --- Utility Components ---
+
+        const Icon = ({ name, className = "", onClick }) => (
+            <i className={`fa-solid ${name} ${className}`} onClick={onClick}></i>
+        );
+
+        const DiamondButton = ({ onClick }) => (
+            <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-50 cursor-pointer" onClick={onClick}>
+                <div className="w-14 h-14 bg-stone-900 rounded-xl diamond-btn flex items-center justify-center shadow-float active:scale-95 transition-transform border-2 border-white">
+                    <div className="diamond-icon text-brand-gold text-xs font-bold flex flex-col items-center">
+                        <span className="text-lg mb-0.5"><i className="fa-solid fa-pen-nib"></i></span>
+                        <span className="scale-75">需求</span>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // A standardized full-screen page wrapper
+        const PageView = ({ title, children, onBack, isModal = false, headerRight = null }) => (
+            <div className={`fixed inset-0 bg-gray-50 z-50 flex flex-col ${isModal ? 'animate-slide-up' : 'animate-slide-left'}`}>
+                <div className="bg-white px-4 pt-3 pb-3 border-b border-gray-100 flex items-center justify-between sticky top-0">
+                    <button onClick={onBack} className="text-gray-600 active:text-stone-900">
+                        <i className="fa-solid fa-chevron-left text-lg"></i>
+                    </button>
+                    <h2 className="font-bold text-lg text-stone-900">{title}</h2>
+                    <div className="w-5 flex items-center">{headerRight}</div>
+                </div>
+                <div className="flex-1 overflow-y-auto hide-scrollbar">
+                    {children}
+                </div>
+            </div>
+        );
+        
+        // Feed Card Component - Used across Home/Follow/Local/Quote (Functionality kept)
+        const FeedCard = ({ post, onChat, onNavigate, onLike, onComment, onFollow }) => (
+            <div className="mb-2 bg-white pb-4 border-b border-gray-100 last:border-0 rounded-lg shadow-sm">
+                <div className="px-4 py-3 flex items-center justify-between">
+                    <div className="flex items-center cursor-pointer" onClick={() => onNavigate('profile_other', { id: post.user })}>
+                        <img src={post.avatar} className="w-10 h-10 rounded-full border border-gray-100 mr-3" alt="avatar" />
+                        <div>
+                            <div className="font-bold text-sm text-stone-900 flex items-center">
+                                {post.user}
+                                {post.role === 'supplier' && <span className="ml-1 text-[10px] bg-blue-50 text-blue-600 px-1 rounded-full">商家</span>}
+                                {post.role === 'designer' && <span className="ml-1 text-[10px] bg-red-50 text-red-600 px-1 rounded-full">设计</span>}
+                            </div>
+                            <div className="text-xs text-gray-400">{post.time} · {post.location.split('·')[0]}</div>
+                        </div>
+                    </div>
+                    <button 
+                        onClick={() => onFollow(post.id)}
+                        className={`text-xs px-3 py-1 rounded-full font-bold active:bg-gray-200 transition-colors ${post.isFollowed ? 'bg-gray-100 text-stone-900' : 'bg-brand-gold text-white'}`}
+                    >
+                        {post.isFollowed ? '已关注' : '+ 关注'}
+                    </button>
+                </div>
+
+                <div className="px-4 mb-3">
+                    <p className="text-sm text-stone-800 leading-relaxed whitespace-pre-wrap">{post.content}</p>
+                    {post.tags && (
+                        <div className="mt-2 space-x-2">
+                            {post.tags.map(tag => (
+                                <span key={tag} className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">#{tag}</span>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {post.images.length > 0 && (
+                    <div className={`px-4 grid gap-1.5 mb-3 ${post.images.length === 1 ? 'grid-cols-1' : post.images.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                        {post.images.map((img, idx) => (
+                            <div key={idx} className={`relative overflow-hidden rounded-lg bg-gray-100 ${post.images.length === 1 ? 'aspect-video max-h-60' : 'aspect-square'}`}>
+                                <img src={img} className="w-full h-full object-cover" alt="content" />
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                <div className="px-4 flex items-center justify-between mt-2">
+                    <div className="flex space-x-6">
+                        {/* 点赞按钮 */}
+                        <button 
+                            onClick={() => onLike(post.id)}
+                            className={`flex items-center space-x-1 active:text-brand-red transition-colors ${post.isLiked ? 'text-brand-red' : 'text-gray-600'}`}
+                        >
+                            <Icon name={post.isLiked ? "fa-heart" : "fa-regular fa-heart"} className="text-lg" />
+                            <span className="text-xs font-medium">{post.likes}</span>
+                        </button>
+                        
+                        {/* 回复按钮 */}
+                        <button 
+                            onClick={() => onComment(post)}
+                            className="flex items-center space-x-1 text-gray-600 active:text-stone-900"
+                        >
+                            <Icon name="fa-comment" className="text-lg" />
+                            <span className="text-xs font-medium">{post.commentsCount}</span>
+                        </button>
+                    </div>
+                    {/* 咨询按钮 */}
+                    <button 
+                        onClick={() => onChat(post)}
+                        className="flex items-center space-x-1 px-3 py-1.5 border border-gray-200 rounded-full text-xs font-bold text-stone-800 active:bg-gray-50"
+                    >
+                        <Icon name="fa-comment-dots" />
+                        <span>咨询</span>
+                    </button>
+                </div>
+            </div>
+        );
+
+        // --- NEW: Publish Post View (发石圈动态) ---
+        const PublishPostView = ({ onBack }) => {
+            const [content, setContent] = useState('');
+            const [tags, setTags] = useState('');
+            const [imageCount, setImageCount] = useState(0);
+
+            const handlePublish = () => {
+                if (!content.trim()) {
+                    alert('动态内容不能为空！');
+                    return;
+                }
+                alert(`成功发布动态：\n内容：${content.substring(0, 20)}...\n标签：${tags}\n图片数：${imageCount}`);
+                onBack(); 
+            };
+
+            return (
+                <PageView title="发布石圈动态" onBack={onBack} headerRight={
+                    <button onClick={handlePublish} className="text-sm font-bold text-brand-gold active:opacity-70">
+                        发布
+                    </button>
+                }>
+                    <div className="p-4 space-y-4">
+                        <textarea
+                            className="w-full h-40 p-3 text-sm border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-1 focus:ring-brand-gold"
+                            placeholder="分享你的石材现货、项目成果或行业见解..."
+                            value={content}
+                            onChange={(e) => setContent(e.target.value)}
+                            maxLength={500}
+                        />
+                        <div className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
+                            <div className="flex space-x-3">
+                                <button onClick={() => setImageCount(c => Math.min(c + 1, 9))} className="w-14 h-14 bg-gray-100 rounded-lg text-gray-500 hover:bg-gray-200 flex items-center justify-center">
+                                    <Icon name="fa-camera" className="text-xl" />
+                                </button>
+                                {Array(imageCount).fill(0).map((_, i) => (
+                                    <div key={i} className="w-14 h-14 bg-blue-500 rounded-lg flex items-center justify-center text-white text-xs">图{i + 1}</div>
+                                ))}
+                            </div>
+                            <span className="text-xs text-gray-400">最多9张图片</span>
+                        </div>
+                        
+                        <div className="bg-white p-3 rounded-lg border border-gray-200">
+                            <div className="flex items-center space-x-2 border-b pb-2 mb-2">
+                                <Icon name="fa-hashtag" className="text-brand-gold" />
+                                <input
+                                    type="text"
+                                    className="flex-1 text-sm outline-none"
+                                    placeholder="添加标签（如：鱼肚白, 现货）"
+                                    value={tags}
+                                    onChange={(e) => setTags(e.target.value)}
+                                />
+                            </div>
+                            <div className="flex items-center space-x-2 pt-2">
+                                <Icon name="fa-location-dot" className="text-red-500" />
+                                <span className="text-sm text-gray-600">选择地点 (云浮国际石材城)</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Publish Demand View (发布求购/询价) ---
+        const PublishDemandView = ({ onBack }) => {
+            const [materialType, setMaterialType] = useState('marble');
+            const [description, setDescription] = useState('');
+
+            const materialOptions = [
+                { value: 'marble', label: '大理石 (Marble)' },
+                { value: 'granite', label: '花岗岩 (Granite)' },
+                { value: 'quartz', label: '石英石 (Quartz)' },
+                { value: 'others', label: '其他石材' },
+            ];
+
+            const handlePublish = () => {
+                if (!description.trim()) {
+                    alert('求购详情不能为空！');
+                    return;
+                }
+                alert(`成功发布求购信息：\n类型：${materialType}\n描述：${description.substring(0, 20)}...\n平台将自动匹配供应商`);
+                onBack();
+            };
+
+            return (
+                <PageView title="发布求购/询价" onBack={onBack} headerRight={
+                    <button onClick={handlePublish} className="text-sm font-bold text-brand-gold active:opacity-70">
+                        发布
+                    </button>
+                }>
+                    <div className="p-4 space-y-4">
+                        {/* 1. Material Type Selection */}
+                        <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h4 className="font-bold text-sm mb-3">求购石材类型</h4>
+                            <div className="flex flex-wrap gap-2">
+                                {materialOptions.map(option => (
+                                    <button 
+                                        key={option.value}
+                                        onClick={() => setMaterialType(option.value)}
+                                        className={`text-xs px-3 py-1.5 rounded-full transition-colors ${materialType === option.value ? 'bg-brand-gold text-stone-900 font-bold' : 'bg-gray-100 text-gray-600'}`}
+                                    >
+                                        {option.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* 2. Demand Details */}
+                        <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h4 className="font-bold text-sm mb-3">需求描述与规格</h4>
+                            <textarea
+                                className="w-full h-32 p-3 text-sm border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-1 focus:ring-brand-gold"
+                                placeholder="请详细描述您需要的石材名称、颜色、规格（如：200平米，18mm厚）及交货期限..."
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                            />
+                            
+                            <div className="mt-3 space-y-2">
+                                <input type="text" placeholder="* 预算范围 (选填)" className="w-full p-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-brand-gold" />
+                                <input type="text" placeholder="* 联系人/电话" className="w-full p-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-brand-gold" />
+                            </div>
+                        </div>
+                        
+                        {/* 3. Image Upload (Placeholder) */}
+                         <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h4 className="font-bold text-sm mb-3">上传参考图 (可选)</h4>
+                            <div className="w-20 h-20 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 text-gray-500 flex items-center justify-center">
+                                <Icon name="fa-plus" className="text-2xl" />
+                            </div>
+                        </div>
+                        
+                        <div className="pt-4 pb-safe">
+                            <button onClick={handlePublish} className="w-full bg-stone-900 text-brand-gold py-3 rounded-full font-bold text-lg active:scale-[0.98] transition-transform shadow-lg">
+                                立即发布求购
+                            </button>
+                            <p className="text-center text-xs text-gray-500 mt-2">发布后，平台将自动匹配10家优质供应商</p>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+
+        // --- Layout Shell ---
+        const App = () => {
+            // State for Feed Data
+            const [feed, setFeed] = useState(MOCK_FEED_INITIAL.map(p => ({...p, isLiked: false}))); 
+            
+            // Specialist Workbench Data
+            const [pendingDemands, setPendingDemands] = useState([
+                { id: 'REQ-001', title: '万科悦府-外墙花岗岩采购', client: '王经理', date: '2023-10-25', status: '待拆解', urgent: true, price: '74,150', company: '万科地产南区分公司' },
+                { id: 'REQ-002', title: '希尔顿酒店-大理石内装', client: '李总', date: '2023-10-26', status: '待拆解', urgent: false, price: '128,000', company: '希尔顿酒店集团' },
+                { id: 'REQ-003', title: '私人别墅-景观石定制', client: '张女士', date: '2023-10-27', status: '待拆解', urgent: false, price: '45,200', company: '独立设计师事务所' },
+                { id: 'REQ-004', title: '商业中心-地面石材铺装', client: '刘经理', date: '2023-10-28', status: '待拆解', urgent: true, price: '156,300', company: '万达商业地产' },
+                { id: 'REQ-005', title: '酒店大堂-背景墙石材', client: '陈总', date: '2023-10-29', status: '待拆解', urgent: false, price: '89,200', company: '洲际酒店集团' },
+            ]);
+            
+            const [executingContracts, setExecutingContracts] = useState([
+                { id: 'CON-001', title: '万科悦府-外墙花岗岩采购', client: '王经理', date: '2023-10-25', status: '待执行', price: '74,150', company: '万科地产南区分公司' },
+                { id: 'CON-002', title: '希尔顿酒店-大理石内装', client: '李总', date: '2023-10-26', status: '待执行', price: '128,000', company: '希尔顿酒店集团' },
+                { id: 'CON-003', title: '私人别墅-景观石定制', client: '张女士', date: '2023-10-27', status: '待执行', price: '45,200', company: '独立设计师事务所' },
+                { id: 'CON-004', title: '商业中心-地面石材铺装', client: '刘经理', date: '2023-10-28', status: '待执行', price: '156,300', company: '万达商业地产' },
+                { id: 'CON-005', title: '酒店大堂-背景墙石材', client: '陈总', date: '2023-10-29', status: '待执行', price: '89,200', company: '洲际酒店集团' },
+                { id: 'CON-006', title: '写字楼-电梯间石材', client: '赵总', date: '2023-10-30', status: '待执行', price: '67,500', company: '绿地集团' },
+                { id: 'CON-007', title: '医院-地面防滑石材', client: '孙院长', date: '2023-10-31', status: '待执行', price: '102,400', company: '人民医院' },
+                { id: 'CON-008', title: '学校-校园石材工程', client: '周校长', date: '2023-11-01', status: '待执行', price: '134,600', company: '第一中学' },
+            ]);
+            
+            // UI States
+            const [view, setView] = useState('home'); // home, specialist, message, profile
+            const [homeTab, setHomeTab] = useState('recommend'); // follow, recommend, local, quote
+            // Updated activePage to include new publishing views and specialist workbench pages
+            const [activePage, setActivePage] = useState(null); // orders, specialist_detail, chat, publish_post, publish_demand, profile_other, specialist_workbench, pending_demands, executing_contracts, smart_decomposition, quotation_center, business_matching, contract_execution, report, demand_detail
+            const [chatTarget, setChatTarget] = useState(null);
+            const [showPublish, setShowPublish] = useState(false); // Controls DemandModal visibility
+            const [commentTarget, setCommentTarget] = useState(null); 
+            const [currentDemand, setCurrentDemand] = useState(null); // Store current demand for detail view
+            const [currentQuote, setCurrentQuote] = useState(null); // Store current quote for contract generation
+            
+            // Mock Global State
+            const [user, setUser] = useState(MOCK_USER);
+            
+            // --- Interaction Handlers ---
+
+            // 1. Handle Like (点赞) - Kept
+            const handleLike = (postId) => {
+                setFeed(prevFeed => prevFeed.map(post => {
+                    if (post.id === postId) {
+                        const newIsLiked = !post.isLiked;
+                        return {
+                            ...post,
+                            isLiked: newIsLiked,
+                            likes: post.likes + (newIsLiked ? 1 : -1)
+                        };
+                    }
+                    return post;
+                }));
+            };
+            
+            // 2. Handle Follow (关注/取消关注) - New
+            const handleFollow = (postId) => {
+                setFeed(prevFeed => prevFeed.map(post => {
+                    if (post.id === postId) {
+                        return {
+                            ...post,
+                            isFollowed: !post.isFollowed
+                        };
+                    }
+                    return post;
+                }));
+            };
+
+            // 2. Handle Comment Click (回复) - Kept
+            const handleCommentClick = (post) => {
+                setCommentTarget(post); 
+            };
+            
+            // 3. Handle Add Comment (in modal) - Kept
+            const handleAddComment = (postId, text) => {
+                setFeed(prevFeed => prevFeed.map(post => {
+                    if (post.id === postId) {
+                        return {
+                            ...post,
+                            comments: [...post.comments, { 
+                                id: Date.now(), 
+                                text: text, 
+                                time: "刚刚", 
+                                user: MOCK_USER.name,
+                                avatar: MOCK_USER.avatar 
+                            }],
+                            commentsCount: post.commentsCount + 1
+                        };
+                    }
+                    return post;
+                }));
+                setCommentTarget(null);
+            };
+
+
+            // 4. Navigation (Updated)
+            const handleNavigate = (page, data = {}) => {
+                if(page === 'orders') setActivePage('orders');
+                if(page === 'specialist_detail') setActivePage('specialist_detail');
+                if(page === 'publish_post') setActivePage('publish_post');
+                if(page === 'publish_demand') setActivePage('publish_demand');
+                if(page === 'search') alert('进入全局搜索页面');
+                if(page === 'profile_other') alert(`进入用户 ${data.id} 的个人主页`);
+                if(page === 'specialist_workbench') setActivePage('specialist_workbench');
+                if(page === 'pending_demands') setActivePage('pending_demands');
+                if(page === 'executing_contracts') setActivePage('executing_contracts');
+                if(page === 'smart_decomposition') setActivePage('smart_decomposition');
+                if(page === 'quotation_center') setActivePage('quotation_center');
+                if(page === 'business_matching') setActivePage('business_matching');
+                if(page === 'contract_execution') setActivePage('contract_execution');
+                if(page === 'report') setActivePage('report');
+                if(page === 'demand_detail') {
+                    setCurrentDemand(data.demand);
+                    setActivePage('demand_detail');
+                }
+                if(page === 'contract_generation') {
+                    setCurrentQuote(data.quoteData);
+                    setActivePage('contract_generation');
+                }
+            };
+
+            // 5. Handle Contact (咨询) - Kept
+            const handleContact = (targetPostOrUser) => {
+                const target = {
+                    user: targetPostOrUser.user || targetPostOrUser.name,
+                    role: targetPostOrUser.role || 'supplier',
+                    avatar: targetPostOrUser.avatar
+                };
+                setChatTarget(target);
+                setActivePage('chat');
+            };
+
+            // NEW: Handle Publish Modal Submission
+            const handleSubmitPublish = (type) => {
+                setShowPublish(false); // Close the modal first
+                if (type === 'post') {
+                    handleNavigate('publish_post');
+                } else if (type === 'demand') {
+                    handleNavigate('publish_demand');
+                }
+            };
+
+
+            // Logic: Switch Bottom Nav Tab
+            const switchTab = (tab) => {
+                if(tab === 'demand') {
+                    setShowPublish(true); // Open DemandModal
+                } else if(tab === 'specialist') {
+                    setActivePage('specialist_detail');
+                } else {
+                    setView(tab);
+                    setActivePage(null); // Close any active sub-page when switching main tabs
+                }
+            };
+            
+            const renderActivePage = () => {
+                if (!activePage) return null;
+
+                switch (activePage) {
+                    case 'orders':
+                        return <OrdersView onBack={() => setActivePage(null)} orderData={MOCK_ORDERS} />;
+                    case 'specialist_detail':
+                        return <SpecialistDetailView 
+                            onBack={() => setActivePage(null)} 
+                            onChat={handleContact} 
+                            specialist={MOCK_SPECIALISTS[0]} 
+                            onGoToWorkbench={() => setActivePage('specialist_workbench')} 
+                        />;
+                    case 'specialist_workbench':
+                        return <SpecialistWorkbenchView 
+                            onBack={() => setActivePage(null)} 
+                            onNavigate={handleNavigate} 
+                            pendingDemands={pendingDemands}
+                            executingContracts={executingContracts}
+                        />;
+                    case 'pending_demands':
+                        return <PendingDemandsView onBack={() => setActivePage('specialist_workbench')} onNavigate={handleNavigate} pendingDemands={pendingDemands} />;
+                    case 'executing_contracts':
+                        return <ExecutingContractsView onBack={() => setActivePage('specialist_workbench')} onNavigate={handleNavigate} executingContracts={executingContracts} />;
+                    case 'smart_decomposition':
+                        return <SmartDecompositionView onBack={() => setActivePage('specialist_workbench')} />;
+                    case 'quotation_center':
+                        return <QuotationCenterView onBack={() => setActivePage('specialist_workbench')} onNavigate={handleNavigate} />;
+                    case 'business_matching':
+                        return <BusinessMatchingView onBack={() => setActivePage('specialist_workbench')} />;
+                    case 'contract_execution':
+                        return <ContractExecutionView onBack={() => setActivePage('specialist_workbench')} />;
+                    case 'report':
+                        return <ReportView onBack={() => setActivePage('specialist_workbench')} />;
+                    case 'demand_detail':
+                        return <DemandDetailView 
+                            onBack={() => setActivePage('specialist_workbench')} 
+                            demand={currentDemand} 
+                        />;
+                    case 'chat':
+                        return <ChatView target={chatTarget} currentUser={user} onBack={() => setActivePage(null)} />;
+                    case 'publish_post':
+                        return <PublishPostView onBack={() => setActivePage(null)} />;
+                    case 'publish_demand':
+                        return <PublishDemandView onBack={() => setActivePage(null)} />;
+                    case 'contract_generation':
+                        return <ContractGenerationView onBack={() => setActivePage(null)} quoteData={currentQuote} />;
+                    default:
+                        return null;
+                }
+            };
+
+            return (
+                <div className="bg-white min-h-screen relative">
+                    {/* Main Content Area */}
+                    <div className={`pb-20 ${activePage ? 'hidden' : ''}`}>
+                        {view === 'home' && (
+                            <HomeView 
+                                onNavigate={handleNavigate} 
+                                currentTab={homeTab} 
+                                setCurrentTab={setHomeTab}
+                                feed={feed} 
+                                onChat={handleContact}
+                                onLike={handleLike} 
+                                onComment={handleCommentClick} 
+                                onFollow={handleFollow}
+                            />
+                        )}
+                        {view === 'message' && <MessageView onNavigate={handleNavigate} onChat={handleContact} />}
+                        {view === 'profile' && <ProfileView user={user} setUser={setUser} onNavigate={handleNavigate} />}
+                    </div>
+
+                    {/* Overlays / Full Page Modals */}
+                    {/* Pass the new submission handler */}
+                    {showPublish && <DemandModal onClose={() => setShowPublish(false)} onSubmit={handleSubmitPublish} />} 
+                    {renderActivePage()}
+                    
+                    {/* Comments Modal (Reply) */}
+                    {commentTarget && (
+                        <CommentsModal 
+                            post={commentTarget}
+                            onClose={() => setCommentTarget(null)}
+                            onAddComment={handleAddComment}
+                        />
+                    )}
+
+                    {/* Bottom Navigation */}
+                    <div className="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-white border-t border-gray-100 shadow-nav z-40 pb-safe">
+                        <div className="flex justify-around items-end h-16 pb-2 relative">
+                            {/* Nav Buttons (Omitted for brevity, but logically present) */}
+                            <button onClick={() => switchTab('home')} className={`flex flex-col items-center w-14 space-y-1 ${view === 'home' && !activePage ? 'text-stone-900' : 'text-gray-400'}`}>
+                                <i className={`text-xl ${view === 'home' && !activePage ? 'fa-solid fa-house-chimney' : 'fa-solid fa-house-chimney'}`}></i>
+                                <span className="text-[10px] font-medium">首页</span>
+                            </button>
+                            
+                            <button onClick={() => switchTab('specialist')} className={`flex flex-col items-center w-14 space-y-1 ${activePage === 'specialist_detail' ? 'text-stone-900' : 'text-gray-400'}`}>
+                                <i className={`text-xl ${activePage === 'specialist_detail' ? 'fa-solid fa-user-shield' : 'fa-solid fa-user-shield'}`}></i>
+                                <span className="text-[10px] font-medium">专员</span>
+                            </button>
+
+                            {/* Center Diamond Button (Triggers Publish Modal) */}
+                            <div className="w-16 h-full relative">
+                                <DiamondButton onClick={() => switchTab('demand')} />
+                            </div>
+
+                            <button onClick={() => switchTab('message')} className={`flex flex-col items-center w-14 space-y-1 ${view === 'message' && !activePage ? 'text-stone-900' : 'text-gray-400'}`}>
+                                <i className={`text-xl ${view === 'message' && !activePage ? 'fa-solid fa-comment-dots' : 'fa-regular fa-comment-dots'}`}></i>
+                                <span className="text-[10px] font-medium">消息</span>
+                            </button>
+                            
+                            <button onClick={() => switchTab('profile')} className={`flex flex-col items-center w-14 space-y-1 ${view === 'profile' && !activePage ? 'text-stone-900' : 'text-gray-400'}`}>
+                                <i className={`text-xl ${view === 'profile' && !activePage ? 'fa-solid fa-user' : 'fa-regular fa-user'}`}></i>
+                                <span className="text-[10px] font-medium">我</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // --- EXISTING SUB-COMPONENTS (Omitted for brevity in this response, but included in the file) ---
+        // HomeView, FollowerView, LocalView, QuoteView, RecommendView, OrdersView, SpecialistDetailView, ChatView, ProfileView, DemandModal, CommentsModal
+
+        // HOME VIEW (The Shell with Header and Tabs) - Kept
+        const HomeView = ({ onNavigate, currentTab, setCurrentTab, feed, onChat, onLike, onComment, onFollow }) => {
+            const renderContent = () => {
+                const commonProps = { feed, onChat, onNavigate, onLike, onComment, onFollow };
+                switch (currentTab) {
+                    case 'follow': return <FollowerView {...commonProps} />;
+                    case 'local': return <LocalView {...commonProps} />;
+                    case 'quote': return <QuoteView {...commonProps} />;
+                    case 'recommend':
+                    default: return <RecommendView {...commonProps} />;
+                }
+            };
+            return (
+                <div className="animate-fade-in min-h-screen bg-white">
+                    <div className="sticky top-0 bg-white z-40 px-4 pt-2 pb-0 border-b border-gray-100 shadow-sm">
+                        <div className="flex justify-between items-center h-12">
+                            <button onClick={() => onNavigate('orders')} className="text-stone-900 font-bold text-base active:opacity-60 flex items-center">
+                                <Icon name="fa-box" className="mr-1 text-sm"/> 订单
+                            </button>
+                            <div className="flex-1 flex justify-center space-x-6">
+                                {['关注', '推荐', '同城', '报价'].map((tab) => {
+                                    const key = tab === '推荐' ? 'recommend' : tab === '关注' ? 'follow' : tab === '同城' ? 'local' : 'quote';
+                                    const isActive = currentTab === key;
+                                    return (
+                                        <button 
+                                            key={key}
+                                            onClick={() => setCurrentTab(key)}
+                                            className={`relative text-base transition-all ${isActive ? 'font-bold text-stone-900 scale-105' : 'text-gray-400'}`}
+                                        >
+                                            {tab}
+                                            {isActive && <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 bg-brand-gold rounded-full"></div>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <button onClick={() => onNavigate('search')} className="text-stone-900 text-lg active:opacity-60">
+                                <Icon name="fa-magnifying-glass" />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="pb-24 pt-2">
+                        {renderContent()}
+                    </div>
+                </div>
+            );
+        };
+
+        // 1. 关注 (Follow) View - Kept
+        const FollowerView = ({ feed, onChat, onNavigate, onLike, onComment, onFollow }) => {
+            const followedFeed = useMemo(() => feed.filter(i => i.isFollowed), [feed]);
+            return (
+                <div className="p-0">
+                    {followedFeed.length === 0 ? (
+                        <div className="py-20 text-center text-gray-400 text-sm">
+                            <i className="fa-solid fa-user-plus text-4xl mb-4"></i>
+                            <p>您还没有关注任何人，快去推荐或同城看看吧！</p>
+                        </div>
+                    ) : (
+                        followedFeed.map(post => <FeedCard key={post.id} post={post} onChat={onChat} onNavigate={onNavigate} onLike={onLike} onComment={onComment} onFollow={onFollow} />)
+                    )}
+                </div>
+            );
+        };
+        
+        // 2. 同城 (Local) View - Kept
+        const LocalView = ({ feed, onChat, onNavigate, onLike, onComment, onFollow }) => {
+            const localFeed = useMemo(() => feed.filter(i => i.location.includes('云浮') || i.location.includes('佛山')), [feed]);
+            return (
+                <div className="p-0">
+                    <div className="bg-blue-50 text-blue-700 text-xs p-2 text-center border-b border-blue-200">
+                        <i className="fa-solid fa-location-dot mr-1"></i> 您正在查看**【云浮/佛山】**附近的同行动态
+                    </div>
+                    {localFeed.map(post => <FeedCard key={post.id} post={post} onChat={onChat} onNavigate={onNavigate} onLike={onLike} onComment={onComment} onFollow={onFollow} />)}
+                </div>
+            );
+        };
+
+        // 3. 报价 (Quote) View - Kept
+        const QuoteView = ({ feed, onChat, onNavigate, onLike, onComment, onFollow }) => {
+            const quoteFeed = useMemo(() => feed.filter(i => i.type === 'quote' || i.content.includes('报价')), [feed]);
+            return (
+                <div className="p-0">
+                    <div className="bg-brand-gold/10 text-brand-gold text-xs p-2 text-center border-b border-brand-gold/20">
+                        <i className="fa-solid fa-dollar-sign mr-1"></i> 聚焦最新买家求购信息，立即报价抢单！
+                    </div>
+                    {quoteFeed.map(post => <FeedCard key={post.id} post={post} onChat={onChat} onNavigate={onNavigate} onLike={onLike} onComment={onComment} onFollow={onFollow} />)}
+                </div>
+            );
+        };
+        
+        // 4. 推荐 (Recommend) View - Kept
+        const RecommendView = ({ feed, onChat, onNavigate, onLike, onComment, onFollow }) => {
+            return (
+                <div className="p-0">
+                    {feed.map(post => <FeedCard key={post.id} post={post} onChat={onChat} onNavigate={onNavigate} onLike={onLike} onComment={onComment} onFollow={onFollow} />)}
+                </div>
+            );
+        };
+        
+        // ORDERS DETAIL VIEW - Kept
+        const OrdersView = ({ onBack, orderData }) => {
+            const order = orderData[0]; 
+            
+            const ProgressStep = ({ index, label, currentStep }) => (
+                <div className={`flex flex-col items-center flex-1 ${index < currentStep ? 'opacity-100' : 'opacity-50'}`}>
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold ${index <= currentStep ? 'bg-stone-900' : 'bg-gray-300'}`}>
+                        {index + 1}
+                    </div>
+                    <div className="text-[10px] mt-1 text-center font-medium">{label}</div>
+                    {index < order.steps.length - 1 && (
+                        <div className={`absolute top-3.5 h-0.5 w-full -z-10 ${index + 1 <= currentStep ? 'bg-stone-900' : 'bg-gray-300'}`} style={{ left: '50%', transform: 'translateX(-50%)' }}></div>
+                    )}
+                </div>
+            );
+
+            return (
+                <PageView title="订单详情" onBack={onBack} isModal={true}>
+                    <div className="p-4 space-y-4">
+                        {/* Status Card */}
+                        <div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-brand-gold">
+                            <div className="text-xs text-gray-500 mb-1">当前状态</div>
+                            <h3 className="text-xl font-bold text-stone-900">{order.status}</h3>
+                            <p className="text-sm text-gray-600 mt-2">预计两天内完成加工并出库，请耐心等待。</p>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h4 className="font-bold mb-4">订单进度追踪</h4>
+                            <div className="flex justify-between relative">
+                                {order.steps.map((step, index) => (
+                                    <ProgressStep key={index} index={index} label={step} currentStep={order.currentStep} />
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Product Info */}
+                        <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h4 className="font-bold mb-4">商品信息</h4>
+                            <div className="flex">
+                                <img src={order.img} className="w-20 h-20 rounded bg-gray-100 object-cover" alt={order.title} />
+                                <div className="ml-3 flex-1">
+                                    <div className="font-bold text-stone-900 line-clamp-2">{order.title}</div>
+                                    <div className="text-xs text-gray-500 mt-1">规格：3000x1800x20mm</div>
+                                    <div className="text-right font-bold text-xl text-brand-gold mt-2">{order.amount}</div>
+                                </div>
+                            </div>
+                            <div className="flex justify-end mt-4 pt-3 border-t border-gray-50">
+                                <button className="px-3 py-1.5 border border-gray-200 rounded-full text-xs text-stone-600 active:bg-gray-50">申请退款</button>
+                                <button className="ml-2 px-3 py-1.5 bg-stone-900 text-white rounded-full text-xs active:opacity-80">联系客服</button>
+                            </div>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Pending Demands View (待拆解需求详情) ---
+        const PendingDemandsView = ({ onBack, onNavigate, pendingDemands }) => {
+            const handleDemandClick = (demand) => {
+                onNavigate('demand_detail', { demand });
+            };
+            
+            return (
+                <PageView title="待拆解需求" onBack={onBack}>
+                    <div className="p-4">
+                        <div className="space-y-3">
+                            {pendingDemands.map((demand) => (
+                                <div 
+                                    key={demand.id} 
+                                    className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow"
+                                    onClick={() => handleDemandClick(demand)}
+                                >
+                                    <div className="flex-1">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            {demand.urgent && <span className="bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">紧急</span>}
+                                            <span className="text-sm font-bold text-gray-800">{demand.title}</span>
+                                        </div>
+                                        <div className="flex items-center gap-3 text-[11px] text-gray-400 mt-1">
+                                            <span className="flex items-center gap-1"><i className="fa-solid fa-users text-[10px]"></i> {demand.client}</span>
+                                            <span className="flex items-center gap-1"><i className="fa-solid fa-clock text-[10px]"></i> {demand.date}</span>
+                                        </div>
+                                    </div>
+                                    <i className="fa-solid fa-chevron-right text-gray-300"></i>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Executing Contracts View (待执行合同详情) ---
+        const ExecutingContractsView = ({ onBack, onNavigate, executingContracts }) => {
+            const handleContractClick = (contract) => {
+                onNavigate('demand_detail', { demand: contract });
+            };
+            
+            return (
+                <PageView title="待执行合同" onBack={onBack}>
+                    <div className="p-4">
+                        <div className="space-y-3">
+                            {executingContracts.map((contract) => (
+                                <div 
+                                    key={contract.id} 
+                                    className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow"
+                                    onClick={() => handleContractClick(contract)}
+                                >
+                                    <div className="flex-1">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className="bg-yellow-500 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">待执行</span>
+                                            <span className="text-sm font-bold text-gray-800">{contract.title}</span>
+                                        </div>
+                                        <div className="flex items-center gap-3 text-[11px] text-gray-400 mt-1">
+                                            <span className="flex items-center gap-1"><i className="fa-solid fa-users text-[10px]"></i> {contract.client}</span>
+                                            <span className="flex items-center gap-1"><i className="fa-solid fa-clock text-[10px]"></i> {contract.date}</span>
+                                        </div>
+                                    </div>
+                                    <i className="fa-solid fa-chevron-right text-gray-300"></i>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Smart Decomposition View (智能拆解) ---
+        // --- NEW: Smart Decomposition View (智能拆解) - Enhanced ---
+        const SmartDecompositionView = ({ onBack }) => {
+            const [matching, setMatching] = useState(false);
+            const [preferences, setPreferences] = useState({
+                material: '大理石',
+                area: '11',
+                budget: '199'
+            });
+            
+            const [matchResults, setMatchResults] = useState([]);
+            
+            const handleMaterialChange = (material) => {
+                setPreferences(prev => ({ ...prev, material }));
+            };
+            
+            const handleAreaChange = (e) => {
+                setPreferences(prev => ({ ...prev, area: e.target.value }));
+            };
+            
+            const handleBudgetChange = (e) => {
+                setPreferences(prev => ({ ...prev, budget: e.target.value }));
+            };
+            
+            // Supplier database organized by material type
+            const supplierDatabase = {
+                '大理石': [
+                    { id: 1, name: '华南大理总厂', rating: 5.0, material: '大理石', location: '佛山', matchRate: 98 },
+                    { id: 2, name: '云浮大理石', rating: 4.8, material: '大理石', location: '云浮', matchRate: 95 },
+                    { id: 3, name: '大理石材', rating: 4.5, material: '大理石', location: '大理', matchRate: 93 },
+                    { id: 4, name: '高端大理石', rating: 4.7, material: '大理石', location: '上海', matchRate: 91 }
+                ],
+                '花岗岩': [
+                    { id: 5, name: '永顺石业', rating: 4.0, material: '花岗岩', location: '厦门', matchRate: 92 },
+                    { id: 6, name: '福建花岗岩', rating: 4.6, material: '花岗岩', location: '福建', matchRate: 96 },
+                    { id: 7, name: '山东石材', rating: 4.3, material: '花岗岩', location: '山东', matchRate: 90 },
+                    { id: 8, name: '花岗岩专家', rating: 4.4, material: '花岗岩', location: '广东', matchRate: 88 }
+                ],
+                '岩板': [
+                    { id: 9, name: '岩板世家', rating: 4.8, material: '岩板', location: '广州', matchRate: 95 },
+                    { id: 10, name: '进口岩板', rating: 4.9, material: '岩板', location: '深圳', matchRate: 97 },
+                    { id: 11, name: '国产岩板', rating: 4.5, material: '岩板', location: '佛山', matchRate: 92 },
+                    { id: 12, name: '岩板定制', rating: 4.6, material: '岩板', location: '杭州', matchRate: 93 }
+                ],
+                '奢石': [
+                    { id: 13, name: '奢石精品', rating: 4.5, material: '奢石', location: '深圳', matchRate: 90 },
+                    { id: 14, name: '进口奢石', rating: 4.9, material: '奢石', location: '上海', matchRate: 98 },
+                    { id: 15, name: '奢石定制', rating: 4.7, material: '奢石', location: '广州', matchRate: 95 },
+                    { id: 16, name: '高端奢石', rating: 4.8, material: '奢石', location: '北京', matchRate: 96 }
+                ]
+            };
+            
+            const handleStartMatching = () => {
+                setMatching(true);
+                // Simulate AI matching process
+                setTimeout(() => {
+                    // Get suppliers for selected material type
+                    const relevantSuppliers = supplierDatabase[preferences.material] || [];
+                    
+                    // Filter suppliers based on budget and area (simple simulation)
+                    const matchedSuppliers = relevantSuppliers.filter(supplier => {
+                        // Simple budget matching logic (±30%)
+                        const budget = parseInt(preferences.budget) || 0;
+                        const minBudget = budget * 0.7;
+                        const maxBudget = budget * 1.3;
+                        // In real app, we would have actual pricing data
+                        // For demo, we'll just return all suppliers for selected material
+                        return true;
+                    });
+                    
+                    // Shuffle results for some variety
+                    const shuffled = matchedSuppliers.sort(() => Math.random() - 0.5);
+                    
+                    setMatchResults(shuffled);
+                    setMatching(false);
+                }, 1500);
+            };
+            
+            const handleReset = () => {
+                setPreferences({
+                    material: '大理石',
+                    area: '11',
+                    budget: '199'
+                });
+                setMatchResults([]);
+            };
+            
+            return (
+                <PageView title="AI智能匹配" onBack={onBack}>
+                    <div className="p-4 bg-gradient-to-br from-blue-50 to-gray-50 min-h-screen">
+                        {/* AI智能匹配卡片 */}
+                        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                            <h2 className="text-xl font-bold text-gray-800 mb-6">告诉我您的需求</h2>
+                            
+                            {/* 品种偏好选择 */}
+                            <div className="mb-6">
+                                <h3 className="text-sm font-semibold text-gray-600 mb-3">品种偏好</h3>
+                                <div className="flex gap-3">
+                                    {['大理石', '花岗岩', '岩板', '奢石'].map((material) => (
+                                        <button 
+                                            key={material}
+                                            onClick={() => handleMaterialChange(material)}
+                                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${preferences.material === material ? 'bg-blue-600 text-white shadow-md shadow-blue-200' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                                        >
+                                            {material}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            
+                            {/* 面积和预算输入 */}
+                            <div className="grid grid-cols-2 gap-4 mb-6">
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-600 mb-2">面积 (㎡)</label>
+                                    <input 
+                                        type="number" 
+                                        value={preferences.area}
+                                        onChange={handleAreaChange}
+                                        className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="请输入面积"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-600 mb-2">预算 (元/㎡)</label>
+                                    <input 
+                                        type="number" 
+                                        value={preferences.budget}
+                                        onChange={handleBudgetChange}
+                                        className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="请输入预算"
+                                    />
+                                </div>
+                            </div>
+                            
+                            {/* 立即开始AI撮合按钮 */}
+                            <button 
+                                onClick={handleStartMatching}
+                                disabled={matching}
+                                className="w-full py-4 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 transition-all disabled:bg-blue-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                            >
+                                {matching ? (
+                                    <>
+                                        <i className="fa-solid fa-spinner fa-spin"></i>
+                                        <span>AI匹配中...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <i className="fa-solid fa-rocket"></i>
+                                        <span>立即开始AI撮合</span>
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                        
+                        {/* 匹配结果区域 */}
+                        {matchResults.length > 0 && (
+                            <div className="bg-white rounded-2xl shadow-lg p-6">
+                                <div className="flex justify-between items-center mb-6">
+                                    <h2 className="text-xl font-bold text-gray-800">匹配结果</h2>
+                                    <span className="px-3 py-1 bg-green-100 text-green-700 text-sm font-semibold rounded-full">
+                                        匹配成功
+                                    </span>
+                                </div>
+                                
+                                {/* 匹配结果列表 */}
+                                <div className="space-y-4">
+                                    {matchResults.map((result) => (
+                                        <div 
+                                            key={result.id} 
+                                            className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-shadow cursor-pointer"
+                                        >
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div className="font-bold text-gray-800">{result.name}</div>
+                                                <div className="flex items-center gap-1">
+                                                    <i className="fa-solid fa-star text-yellow-400"></i>
+                                                    <span className="text-sm font-semibold">{result.rating}</span>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 text-sm text-gray-600 mb-3">
+                                                <span>{result.material}</span>
+                                                <span>·</span>
+                                                <span>{result.location}</span>
+                                            </div>
+                                            <div className="flex justify-between items-center">
+                                                <div className="text-sm text-gray-500">背景墙</div>
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-sm font-semibold text-blue-600">匹配度</span>
+                                                    <span className="font-bold text-blue-700">{result.matchRate}%</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                
+                                {/* 清空结果并重置按钮 */}
+                                <button 
+                                    onClick={handleReset}
+                                    className="w-full mt-6 py-3 bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition-all"
+                                >
+                                    清空结果并重置
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Contract Generation View (合同生成) ---
+        const ContractGenerationView = ({ onBack, quoteData }) => {
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [contractId, setContractId] = useState('CON-' + Math.floor(100000 + Math.random() * 900000));
+            
+            const handleGenerateContract = () => {
+                setIsGenerating(true);
+                // 模拟合同生成过程
+                setTimeout(() => {
+                    setIsGenerating(false);
+                    alert(`合同生成成功！合同编号：${contractId}`);
+                    onBack();
+                }, 1500);
+            };
+            
+            return (
+                <PageView title="合同生成" onBack={onBack}>
+                    <div className="p-4 bg-gradient-to-br from-blue-50 to-gray-50 min-h-screen">
+                        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                            <h2 className="text-xl font-bold text-gray-800 mb-6">合同生成</h2>
+                            
+                            {/* 合同信息概览 */}
+                            <div className="mb-6 p-4 bg-blue-50 rounded-lg">
+                                <h3 className="text-lg font-bold text-blue-800 mb-3">合同基本信息</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <div className="text-sm text-gray-500">合同编号</div>
+                                        <div className="font-semibold text-blue-600">{contractId}</div>
+                                    </div>
+                                    <div>
+                                        <div className="text-sm text-gray-500">生成日期</div>
+                                        <div className="font-semibold">{new Date().toLocaleDateString()}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* 关联报价信息 */}
+                            <div className="mb-6">
+                                <h3 className="text-lg font-bold text-gray-800 mb-3">关联报价信息</h3>
+                                <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <div className="text-sm text-gray-500">报价单号</div>
+                                            <div className="font-semibold text-blue-600">{quoteData?.quoteId}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-sm text-gray-500">客户公司</div>
+                                            <div className="font-semibold">{quoteData?.clientCompany}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-sm text-gray-500">产品名称</div>
+                                            <div className="font-semibold">{quoteData?.product}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-sm text-gray-500">合同金额</div>
+                                            <div className="font-semibold text-red-600">¥{quoteData?.totalPrice}</div>
+                                        </div>
+                                        <div className="col-span-2">
+                                            <div className="text-sm text-gray-500">产品描述</div>
+                                            <div className="font-semibold text-gray-800 whitespace-pre-wrap">{quoteData?.description}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* 合同条款 */}
+                            <div className="mb-6">
+                                <h3 className="text-lg font-bold text-gray-800 mb-3">合同条款</h3>
+                                <div className="bg-white rounded-xl p-4 border border-gray-200">
+                                    <div className="space-y-3 text-sm">
+                                        <div className="flex items-start">
+                                            <span className="text-blue-600 font-bold mr-2">1.</span>
+                                            <span>本合同基于报价单 {quoteData?.quoteId} 生成，双方确认报价内容真实有效。</span>
+                                        </div>
+                                        <div className="flex items-start">
+                                            <span className="text-blue-600 font-bold mr-2">2.</span>
+                                            <span>乙方（供货方）需按照合同约定的产品规格、数量和质量标准提供产品。</span>
+                                        </div>
+                                        <div className="flex items-start">
+                                            <span className="text-blue-600 font-bold mr-2">3.</span>
+                                            <span>甲方（采购方）需在收到货物并验收合格后 7 日内支付全部货款。</span>
+                                        </div>
+                                        <div className="flex items-start">
+                                            <span className="text-blue-600 font-bold mr-2">4.</span>
+                                            <span>本合同自双方签字盖章之日起生效，有效期至货款结清为止。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* 操作按钮 */}
+                            <button 
+                                onClick={handleGenerateContract}
+                                disabled={isGenerating}
+                                className={`w-full py-4 font-bold rounded-lg shadow-lg transition-all flex items-center justify-center gap-2 ${isGenerating ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                            >
+                                {isGenerating ? (
+                                    <>
+                                        <i className="fa-solid fa-spinner fa-spin"></i>
+                                        <span>合同生成中...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <i className="fa-solid fa-file-contract"></i>
+                                        <span>生成正式合同</span>
+                                    </>
+                                )}
+                            </button>
+                            
+                            <button 
+                                onClick={onBack}
+                                className="w-full mt-4 py-4 bg-gray-200 text-gray-700 font-bold rounded-lg shadow-lg hover:bg-gray-300 transition-all flex items-center justify-center gap-2"
+                            >
+                                <i className="fa-solid fa-arrow-left"></i>
+                                <span>返回报价中心</span>
+                            </button>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Quotation Center View (报价中心) - Enhanced ---
+        const QuotationCenterView = ({ onBack, onNavigate }) => {
+            // 报价流程步骤：0-生成报价，1-等待对方确认，2-等待我方确认，3-报价完成
+            const [quoteStep, setQuoteStep] = useState(0);
+            // 增强报价数据，包含更多信息
+            const [quoteData, setQuoteData] = useState({
+                quoteId: 'QUOTE-' + Math.floor(100000 + Math.random() * 900000), // 自动生成报价单号
+                product: '大理石背景墙',
+                quantity: '10',
+                unitPrice: '299',
+                totalPrice: '2990',
+                description: '优质大理石，进口工艺，包含安装',
+                clientCompany: '万科地产南区分公司', // 客户公司
+                quoteDate: new Date().toLocaleDateString(), // 报价日期
+                validity: '30天' // 报价有效期
+            });
+            
+            const [companyConfirmation, setCompanyConfirmation] = useState(false);
+            const [ourConfirmation, setOurConfirmation] = useState(false);
+            const [isGenerating, setIsGenerating] = useState(false); // 生成报价中的加载状态
+            
+            // 自动计算总价，确保数据一致性
+            const calculateTotalPrice = (quantity, unitPrice) => {
+                const q = parseInt(quantity) || 0;
+                const up = parseInt(unitPrice) || 0;
+                return (q * up).toString();
+            };
+            
+            const handleGenerateQuote = () => {
+                // 验证必填字段
+                if (!quoteData.product || !quoteData.quantity || !quoteData.unitPrice) {
+                    alert('请填写完整的报价信息');
+                    return;
+                }
+                
+                setIsGenerating(true);
+                // 模拟生成报价单的处理时间
+                setTimeout(() => {
+                    setIsGenerating(false);
+                    setQuoteStep(1);
+                }, 1000);
+            };
+            
+            const handleCompanyConfirm = () => {
+                // 模拟对方公司确认报价
+                setCompanyConfirmation(true);
+                setQuoteStep(2);
+            };
+            
+            const handleOurConfirm = () => {
+                // 我方确认报价
+                setOurConfirmation(true);
+                setQuoteStep(3);
+            };
+            
+            const handleNextStep = () => {
+                // 进行下一步操作，跳转到合同生成页面
+                onNavigate('contract_generation', { quoteData });
+            };
+            
+            const handleReset = () => {
+                // 重置报价流程，生成新的报价单号
+                setQuoteStep(0);
+                setCompanyConfirmation(false);
+                setOurConfirmation(false);
+                setQuoteData(prev => ({
+                    ...prev,
+                    quoteId: 'QUOTE-' + Math.floor(100000 + Math.random() * 900000),
+                    quoteDate: new Date().toLocaleDateString()
+                }));
+            };
+            
+            return (
+                <PageView title="报价中心" onBack={onBack}>
+                    <div className="p-4 bg-gradient-to-br from-blue-50 to-gray-50 min-h-screen">
+                        {/* 报价流程进度 */}
+                        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                            <h2 className="text-xl font-bold text-gray-800 mb-6">报价流程</h2>
+                            
+                            {/* 进度条 */}
+                            <div className="flex items-center justify-between mb-8">
+                                <div className="flex-1 relative">
+                                    <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                                        <div 
+                                            className="h-full bg-blue-600 rounded-full transition-all duration-500"
+                                            style={{ width: `${quoteStep * 33.33}%` }}
+                                        ></div>
+                                    </div>
+                                    <div className="flex justify-between mt-2 text-xs text-gray-500">
+                                        <span className={quoteStep >= 0 ? 'font-semibold text-blue-600' : ''}>我方报价</span>
+                                        <span className={quoteStep >= 1 ? 'font-semibold text-blue-600' : ''}>对方确认</span>
+                                        <span className={quoteStep >= 2 ? 'font-semibold text-blue-600' : ''}>我方确认</span>
+                                        <span className={quoteStep >= 3 ? 'font-semibold text-blue-600' : ''}>完成</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* 报价单号显示 */}
+                            <div className="mb-4 p-3 bg-blue-50 rounded-lg text-sm">
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">报价单号</span>
+                                    <span className="font-semibold text-blue-600">{quoteData.quoteId}</span>
+                                </div>
+                                <div className="flex justify-between mt-1">
+                                    <span className="text-gray-600">客户公司</span>
+                                    <span className="font-semibold">{quoteData.clientCompany}</span>
+                                </div>
+                            </div>
+                            
+                            {/* 报价生成步骤 */}
+                            {quoteStep === 0 && (
+                                <div>
+                                    <h3 className="text-lg font-bold text-gray-800 mb-4">生成报价单</h3>
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-600 mb-2">产品名称 *</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={quoteData.product}
+                                                    onChange={(e) => setQuoteData(prev => ({ ...prev, product: e.target.value }))}
+                                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                    placeholder="请输入产品名称"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-600 mb-2">客户公司 *</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={quoteData.clientCompany}
+                                                    onChange={(e) => setQuoteData(prev => ({ ...prev, clientCompany: e.target.value }))}
+                                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                    placeholder="请输入客户公司名称"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-600 mb-2">数量 *</label>
+                                                <input 
+                                                    type="number" 
+                                                    min="1"
+                                                    value={quoteData.quantity}
+                                                    onChange={(e) => setQuoteData(prev => ({
+                                                        ...prev, 
+                                                        quantity: e.target.value,
+                                                        totalPrice: calculateTotalPrice(e.target.value, prev.unitPrice)
+                                                    }))}
+                                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                    placeholder="请输入数量"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-600 mb-2">单价 (元) *</label>
+                                                <input 
+                                                    type="number" 
+                                                    min="0"
+                                                    step="0.01"
+                                                    value={quoteData.unitPrice}
+                                                    onChange={(e) => setQuoteData(prev => ({
+                                                        ...prev, 
+                                                        unitPrice: e.target.value,
+                                                        totalPrice: calculateTotalPrice(prev.quantity, e.target.value)
+                                                    }))}
+                                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                    placeholder="请输入单价"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-600 mb-2">总价 (元)</label>
+                                                <input 
+                                                    type="number" 
+                                                    value={quoteData.totalPrice}
+                                                    readOnly
+                                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-600 mb-2">报价有效期</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={quoteData.validity}
+                                                    onChange={(e) => setQuoteData(prev => ({ ...prev, validity: e.target.value }))}
+                                                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                    placeholder="如：30天"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-600 mb-2">产品描述</label>
+                                            <textarea 
+                                                value={quoteData.description}
+                                                onChange={(e) => setQuoteData(prev => ({ ...prev, description: e.target.value }))}
+                                                className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                                rows={3}
+                                                placeholder="请详细描述产品规格、材质、工艺等信息..."
+                                            ></textarea>
+                                        </div>
+                                        <button 
+                                            onClick={handleGenerateQuote}
+                                            disabled={isGenerating}
+                                            className={`w-full py-4 font-bold rounded-lg shadow-lg transition-all flex items-center justify-center gap-2 ${isGenerating ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                                        >
+                                            {isGenerating ? (
+                                                <>
+                                                    <i className="fa-solid fa-spinner fa-spin"></i>
+                                                    <span>生成中...</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <i className="fa-solid fa-file-invoice-dollar"></i>
+                                                    <span>生成报价单</span>
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* 等待对方确认步骤 */}
+                            {quoteStep === 1 && (
+                                <div>
+                                    <h3 className="text-lg font-bold text-gray-800 mb-4">等待对方公司确认报价</h3>
+                                    <div className="bg-gray-50 rounded-xl p-4 mb-6">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <div className="text-sm text-gray-500">产品名称</div>
+                                                <div className="font-semibold">{quoteData.product}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">数量</div>
+                                                <div className="font-semibold">{quoteData.quantity}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">单价 (元)</div>
+                                                <div className="font-semibold">{quoteData.unitPrice}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">总价 (元)</div>
+                                                <div className="font-semibold text-blue-600">{quoteData.totalPrice}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">客户公司</div>
+                                                <div className="font-semibold">{quoteData.clientCompany}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">报价有效期</div>
+                                                <div className="font-semibold">{quoteData.validity}</div>
+                                            </div>
+                                        </div>
+                                        <div className="mt-4">
+                                            <div className="text-sm text-gray-500">产品描述</div>
+                                            <div className="font-semibold text-gray-800 whitespace-pre-wrap">{quoteData.description}</div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        <div className="flex items-center justify-center p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+                                            <i className="fa-solid fa-clock text-yellow-500 mr-2"></i>
+                                            <span className="text-yellow-700">等待对方公司确认报价...</span>
+                                        </div>
+                                        {/* 模拟按钮，实际应由对方公司操作 */}
+                                        <div className="p-3 bg-gray-50 rounded-lg text-xs text-gray-500">
+                                            <p>提示：在实际应用中，此步骤将等待对方公司通过邮件或系统通知进行确认。</p>
+                                        </div>
+                                        <button 
+                                            onClick={handleCompanyConfirm}
+                                            className="w-full py-4 bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition-all flex items-center justify-center gap-2"
+                                        >
+                                            <i className="fa-solid fa-check-circle"></i>
+                                            <span>模拟对方确认报价</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* 等待我方确认步骤 */}
+                            {quoteStep === 2 && (
+                                <div>
+                                    <h3 className="text-lg font-bold text-gray-800 mb-4">对方已确认报价，等待我方确认</h3>
+                                    <div className="bg-green-50 rounded-xl p-4 mb-6">
+                                        <div className="flex items-center mb-4">
+                                            <i className="fa-solid fa-check-circle text-green-500 mr-2"></i>
+                                            <span className="text-green-700 font-semibold">对方公司已确认报价</span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <div className="text-sm text-gray-500">产品名称</div>
+                                                <div className="font-semibold">{quoteData.product}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">数量</div>
+                                                <div className="font-semibold">{quoteData.quantity}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">单价 (元)</div>
+                                                <div className="font-semibold">{quoteData.unitPrice}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">总价 (元)</div>
+                                                <div className="font-semibold text-blue-600">{quoteData.totalPrice}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">客户公司</div>
+                                                <div className="font-semibold">{quoteData.clientCompany}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">确认时间</div>
+                                                <div className="font-semibold">{new Date().toLocaleString()}</div>
+                                            </div>
+                                        </div>
+                                        <div className="mt-4">
+                                            <div className="text-sm text-gray-500">产品描述</div>
+                                            <div className="font-semibold text-gray-800 whitespace-pre-wrap">{quoteData.description}</div>
+                                        </div>
+                                    </div>
+                                    <div className="p-3 bg-blue-50 rounded-lg text-xs text-gray-500 mb-4">
+                                        <p>提示：请仔细核对报价信息，确认无误后点击下方按钮完成最终确认。</p>
+                                    </div>
+                                    <button 
+                                        onClick={handleOurConfirm}
+                                        className="w-full py-4 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                                    >
+                                        <i className="fa-solid fa-check-double"></i>
+                                        <span>我方确认报价</span>
+                                    </button>
+                                </div>
+                            )}
+                            
+                            {/* 报价完成步骤 */}
+                            {quoteStep === 3 && (
+                                <div>
+                                    <h3 className="text-lg font-bold text-gray-800 mb-4">报价流程完成</h3>
+                                    <div className="bg-blue-50 rounded-xl p-4 mb-6">
+                                        <div className="flex items-center mb-4">
+                                            <i className="fa-solid fa-check-circle text-blue-500 mr-2"></i>
+                                            <span className="text-blue-700 font-semibold">报价已确认，可进行下一步操作</span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <div className="text-sm text-gray-500">报价单号</div>
+                                                <div className="font-semibold text-blue-600">{quoteData.quoteId}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">产品名称</div>
+                                                <div className="font-semibold">{quoteData.product}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">总价 (元)</div>
+                                                <div className="font-semibold text-blue-600">{quoteData.totalPrice}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-sm text-gray-500">客户公司</div>
+                                                <div className="font-semibold">{quoteData.clientCompany}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        <div className="bg-green-50 p-3 rounded-lg text-sm">
+                                            <div className="flex items-center text-green-700 mb-1">
+                                                <i className="fa-solid fa-check-circle mr-2"></i>
+                                                <span className="font-semibold">报价流程已完成</span>
+                                            </div>
+                                            <p className="text-gray-600">报价已得到双方确认，可进行下一步的合同生成和执行。</p>
+                                        </div>
+                                        <button 
+                                            onClick={handleNextStep}
+                                            className="w-full py-4 bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition-all flex items-center justify-center gap-2"
+                                        >
+                                            <i className="fa-solid fa-arrow-right"></i>
+                                            <span>进入合同生成环节</span>
+                                        </button>
+                                        <button 
+                                            onClick={handleReset}
+                                            className="w-full py-4 bg-gray-200 text-gray-700 font-bold rounded-lg shadow-lg hover:bg-gray-300 transition-all flex items-center justify-center gap-2"
+                                        >
+                                            <i className="fa-solid fa-rotate-left"></i>
+                                            <span>开始新的报价流程</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Business Matching View (商机撮合) ---
+        const BusinessMatchingView = ({ onBack }) => {
+            return (
+                <PageView title="商机撮合" onBack={onBack}>
+                    <div className="p-4">
+                        <h2 className="text-lg font-bold mb-4">商机撮合</h2>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                            <p className="text-sm text-gray-600">商机撮合功能可以帮助您匹配合适的供应商和客户。</p>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Contract Execution View (履约订单) ---
+        const ContractExecutionView = ({ onBack }) => {
+            return (
+                <PageView title="履约订单" onBack={onBack}>
+                    <div className="p-4">
+                        <h2 className="text-lg font-bold mb-4">履约订单</h2>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                            <p className="text-sm text-gray-600">履约订单功能可以帮助您跟踪合同的执行情况。</p>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Report View (报表) ---
+        const ReportView = ({ onBack }) => {
+            return (
+                <PageView title="工作台报表" onBack={onBack}>
+                    <div className="p-4">
+                        <h2 className="text-lg font-bold mb-4">工作台报表</h2>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                            <p className="text-sm text-gray-600">这里显示工作台的各种报表数据。</p>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // --- NEW: Demand Detail View (需求详情) ---
+        const DemandDetailView = ({ onBack, demand }) => {
+            return (
+                <PageView title="需求详情" onBack={onBack}>
+                    <div className="p-4">
+                        <h2 className="text-lg font-bold mb-4">{demand.title}</h2>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-4">
+                            <div className="flex justify-between items-start mb-2">
+                                <div className="text-sm text-gray-600">客户：{demand.client}</div>
+                                {demand.urgent && <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">紧急</span>}
+                            </div>
+                            <div className="text-sm text-gray-500 mb-2">创建时间：{demand.date}</div>
+                            <div className="text-sm text-gray-500 mb-2">状态：{demand.status}</div>
+                            <div className="text-sm text-gray-500">公司：{demand.company}</div>
+                        </div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                            <h3 className="font-bold mb-2">需求描述</h3>
+                            <div className="text-sm text-gray-600">这里是需求的详细描述...</div>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // SPECIALIST WORKBENCH VIEW - Updated
+        const SpecialistWorkbenchView = ({ onBack, onNavigate, pendingDemands, executingContracts }) => {
+            const [activeTab, setActiveTab] = useState('workbench');
+            const [currentPage, setCurrentPage] = useState('home');
+            
+            // Calculate demand stats from actual data
+            const demandStats = {
+                pending: pendingDemands.length,
+                contract: executingContracts.length
+            };
+            
+            // Handle demand card click
+            const handleDemandCardClick = (type) => {
+                if (type === 'pending') {
+                    onNavigate('pending_demands');
+                } else {
+                    onNavigate('executing_contracts');
+                }
+            };
+            
+            // Handle tool chain click
+            const handleToolClick = (toolName) => {
+                switch (toolName) {
+                    case '智能拆解':
+                        onNavigate('smart_decomposition');
+                        break;
+                    case '报价中心':
+                        onNavigate('quotation_center');
+                        break;
+                    case '商机撮合':
+                        onNavigate('business_matching');
+                        break;
+                    case '履约订单':
+                        onNavigate('contract_execution');
+                        break;
+                    default:
+                        break;
+                }
+            };
+            
+            // Handle view report click
+            const handleViewReport = () => {
+                onNavigate('report');
+            };
+            
+            // Handle demand item click
+            const handleDemandItemClick = (demand) => {
+                onNavigate('demand_detail', { demand });
+            };
+            
+            return (
+                <PageView title="石材专员工作台" onBack={onBack}>
+                    <div className="pb-24 animate-in fade-in duration-300">
+                        <div className="p-4 grid grid-cols-2 gap-3">
+                            <button 
+                                onClick={() => handleDemandCardClick('pending')}
+                                className="bg-blue-600 p-4 rounded-2xl border border-blue-500 text-left transition-transform active:scale-95 shadow-md shadow-blue-100 cursor-pointer"
+                            >
+                                <p className="text-xs text-blue-100 font-medium">待拆解需求</p>
+                                <div className="flex items-end justify-between mt-1">
+                                    <p className="text-3xl font-bold text-white">{demandStats.pending}</p>
+                                    <i className="fa-solid fa-arrow-right text-blue-200 mb-1"></i>
+                                </div>
+                            </button>
+                            <button 
+                                onClick={() => handleDemandCardClick('contract')}
+                                className="bg-white p-4 rounded-2xl border border-gray-100 text-left transition-transform active:scale-95 shadow-sm cursor-pointer"
+                            >
+                                <p className="text-xs text-gray-400 font-medium">待执行合同</p>
+                                <div className="flex items-end justify-between mt-1">
+                                    <p className="text-3xl font-bold text-gray-800">{demandStats.contract}</p>
+                                    <i className="fa-solid fa-arrow-right text-gray-300 mb-1"></i>
+                                </div>
+                            </button>
+                        </div>
+
+                        <div className="px-4 py-2">
+                            <h2 className="text-sm font-bold text-gray-500 mb-3 flex items-center gap-2 uppercase tracking-widest">
+                                <i className="fa-solid fa-layers text-sm"></i> 核心工具链
+                            </h2>
+                            <div className="grid grid-cols-4 gap-2 bg-white p-4 rounded-2xl shadow-sm border border-gray-50">
+                                {[
+                                    { icon: <i className="fa-solid fa-clipboard-check text-blue-500"></i>, label: '智能拆解', name: '智能拆解' },
+                                    { icon: <i className="fa-solid fa-file-lines text-emerald-500"></i>, label: '报价中心', name: '报价中心' },
+                                    { icon: <i className="fa-solid fa-users text-purple-500"></i>, label: '商机撮合', name: '商机撮合' },
+                                    { icon: <i className="fa-solid fa-package text-orange-500"></i>, label: '履约订单', name: '履约订单' }
+                                ].map((item, idx) => (
+                                    <button 
+                                        key={idx} 
+                                        onClick={() => handleToolClick(item.name)}
+                                        className="flex flex-col items-center gap-2 active:scale-90 transition-transform cursor-pointer"
+                                    >
+                                        <div className="p-3 bg-gray-50 rounded-xl">{item.icon}</div>
+                                        <span className="text-[10px] font-bold text-gray-600">{item.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="px-4 mt-6">
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="text-sm font-bold text-gray-500 uppercase tracking-widest">待处理任务</h2>
+                                <span 
+                                    onClick={handleViewReport}
+                                    className="text-xs text-blue-600 font-bold cursor-pointer"
+                                >
+                                    查看报表
+                                </span>
+                            </div>
+                            <div className="space-y-3">
+                                {pendingDemands.map((demand) => (
+                                    <div 
+                                        key={demand.id} 
+                                        onClick={() => handleDemandItemClick(demand)}
+                                        className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between active:bg-gray-50 transition-colors cursor-pointer"
+                                    >
+                                        <div className="flex-1">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                {demand.urgent && <span className="bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">紧急</span>}
+                                                <span className="text-sm font-bold text-gray-800">{demand.title}</span>
+                                            </div>
+                                            <div className="flex items-center gap-3 text-[11px] text-gray-400 mt-2">
+                                                <span className="flex items-center gap-1"><i className="fa-solid fa-users text-[10px]"></i> {demand.client}</span>
+                                                <span className="flex items-center gap-1"><i className="fa-solid fa-clock text-[10px]"></i> {demand.date}</span>
+                                            </div>
+                                        </div>
+                                        <i className="fa-solid fa-chevron-right text-gray-300"></i>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+
+        // SPECIALIST DETAIL VIEW - Kept
+        const SpecialistDetailView = ({ onBack, onChat, specialist, onGoToWorkbench }) => {
+            
+            const handleChat = () => {
+                onChat({user: specialist.name, role: 'specialist', avatar: specialist.avatar});
+            };
+
+            return (
+                <PageView title="石材专员详情" onBack={onBack}>
+                    <div className="min-h-full bg-white">
+                        <div className="p-6 pt-10 flex flex-col items-center bg-stone-900/5 rounded-b-3xl">
+                             <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden bg-stone-100 shadow-xl">
+                                <img src={specialist.avatar} className="w-full h-full object-cover" alt={specialist.name} />
+                             </div>
+                             <h3 className="text-xl font-bold mt-3 text-stone-900">{specialist.name}</h3>
+                             <p className="text-sm text-gray-600 mt-1">金牌专员 · 服务 {specialist.completed}+ 客户</p>
+                              
+                             <div className="flex space-x-4 mt-4">
+                                <span className="text-xs bg-brand-gold text-white px-2 py-0.5 rounded-full">
+                                    <i className="fa-solid fa-star text-[10px] mr-1"></i> {specialist.rating}
+                                </span>
+                                {specialist.tags.map(tag => (
+                                    <span key={tag} className="text-xs bg-gray-200 text-stone-800 px-2 py-0.5 rounded-full">{tag}专家</span>
+                                ))}
+                             </div>
+
+                             <button onClick={handleChat} className="mt-6 w-full max-w-xs bg-brand-gold text-stone-900 px-6 py-3 rounded-full font-bold text-sm shadow-lg active:scale-95 transition-transform">
+                                <i className="fa-regular fa-comment-dots mr-2"></i> 立即咨询 (免费)
+                            </button>
+                            
+                            {/* 新增专属专员按钮 */}
+                            <button onClick={onGoToWorkbench} className="mt-4 w-full max-w-xs bg-stone-900 text-white px-6 py-3 rounded-full font-bold text-sm shadow-lg active:scale-95 transition-transform">
+                                <i className="fa-solid fa-user-tie mr-2"></i> 专属专员工作台
+                            </button>
+                        </div>
+
+                        <div className="p-4 mt-2 space-y-6">
+                            <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                                <h4 className="font-bold border-l-4 border-stone-900 pl-2 mb-3">专员介绍</h4>
+                                <p className="text-sm text-gray-700 leading-relaxed">{specialist.desc}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                                <h4 className="font-bold border-l-4 border-brand-gold pl-2 mb-4">核心服务流程</h4>
+                                <ul className="space-y-4">
+                                    {[
+                                        {t: '需求沟通', d: '深度了解您的项目类型、预算及偏好。'},
+                                        {t: '找货比价', d: '全网筛选供应商，提供透明化对比报价。'},
+                                        {t: '现场验货', d: '代您前往工厂，专业把关石材品质。'},
+                                        {t: '交易担保', d: '平台托管资金，确保安全交易。'}
+                                    ].map((item, idx) => (
+                                        <li key={idx} className="flex">
+                                            <div className="w-5 h-5 rounded-full bg-brand-gold flex items-center justify-center text-white text-xs font-bold mr-3 mt-1 shrink-0">{idx+1}</div>
+                                            <div>
+                                                <div className="font-bold text-sm text-stone-800">{item.t}</div>
+                                                <p className="text-xs text-gray-500 mt-0.5">{item.d}</p>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </PageView>
+            );
+        };
+        
+        // CHAT / COMMUNICATION VIEW - Kept
+        const ChatView = ({ target, currentUser, onBack }) => {
+            const isNeedSpecialist = currentUser.role === 'buyer' && target.role !== 'specialist';
+            const [messages, setMessages] = useState([
+                {
+                    id: 1,
+                    text: '您好，您发布的鱼肚白信息我看到了，请问您所需的数量和预计的工期是什么时候？',
+                    sender: 'target',
+                    time: '10:30'
+                }
+            ]);
+            const [inputText, setInputText] = useState('');
+            
+            const handleSendMessage = () => {
+                if (!inputText.trim()) return;
+                
+                const newMessage = {
+                    id: Date.now(),
+                    text: inputText.trim(),
+                    sender: 'current',
+                    time: '刚刚'
+                };
+                
+                setMessages([...messages, newMessage]);
+                setInputText('');
+                
+                // 模拟专员自动回复
+                setTimeout(() => {
+                    const autoReply = {
+                        id: Date.now() + 1,
+                        text: '好的，我已记录您的需求：数量20，工期2026年2月1日。我会尽快为您匹配合适的供应商并提供报价。',
+                        sender: 'target',
+                        time: '刚刚'
+                    };
+                    setMessages(prevMessages => [...prevMessages, autoReply]);
+                }, 1000);
+            };
+            
+            return (
+                <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col animate-slide-left">
+                    <div className="bg-white px-4 py-3 border-b border-gray-100 flex items-center justify-between sticky top-0">
+                        <button onClick={onBack}><i className="fa-solid fa-chevron-left text-lg text-gray-600"></i></button>
+                        <div className="text-center">
+                            <div className="font-bold text-stone-900">{target.user}</div>
+                            {isNeedSpecialist && <div className="text-[10px] text-green-600">石材专员已自动介入服务</div>}
+                        </div>
+                        <button><i className="fa-solid fa-ellipsis text-gray-600"></i></button>
+                    </div>
+                    
+                    <div className="flex-1 p-4 overflow-y-auto hide-scrollbar">
+                        {isNeedSpecialist && (
+                            <div className="mb-6 text-center">
+                                <div className="inline-block bg-brand-gold/10 text-stone-800 text-xs px-3 py-1.5 rounded-lg border border-brand-gold/20">
+                                    <i className="fa-solid fa-shield-halved mr-1"></i>
+                                    温馨提示：为保障您的交易安全，系统已邀请石材专员加入群聊，为您提供咨询和担保。
+                                </div>
+                            </div>
+                        )}
+                        
+                        {messages.map((message) => (
+                            <div key={message.id} className={`flex mb-4 ${message.sender === 'current' ? 'justify-end' : 'justify-start'}`}>
+                                {message.sender !== 'current' && (
+                                    <div className="w-8 h-8 rounded-full bg-gray-300 overflow-hidden mr-2 shrink-0">
+                                        <img src={target.avatar} className="w-full h-full object-cover" alt="avatar"/>
+                                    </div>
+                                )}
+                                <div className={`p-3 rounded-xl shadow-sm max-w-[75%] text-sm text-stone-800 ${message.sender === 'current' ? 'bg-brand-gold text-white rounded-tr-none' : 'bg-white rounded-tl-none'}`}>
+                                    {message.text}
+                                </div>
+                                {message.sender === 'current' && (
+                                    <div className="w-8 h-8 rounded-full bg-gray-300 overflow-hidden ml-2 shrink-0">
+                                        <img src={currentUser.avatar} className="w-full h-full object-cover" alt="avatar"/>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="bg-white p-3 border-t border-gray-100 flex items-center space-x-2 pb-safe">
+                        <input 
+                            type="text" 
+                            className="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm outline-none" 
+                            placeholder="发送消息..." 
+                            value={inputText}
+                            onChange={(e) => setInputText(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                        />
+                        <button 
+                            className="w-8 h-8 bg-stone-900 text-white rounded-full flex items-center justify-center active:opacity-80"
+                            onClick={handleSendMessage}
+                        >
+                            <i className="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+        
+        // PROFILE VIEW - Kept
+        const ProfileView = ({ user, setUser, onNavigate }) => {
+            const toggleRole = () => {
+                const newRole = user.role === 'buyer' ? 'supplier' : 'buyer';
+                setUser({...user, role: newRole});
+                alert(`身份已切换为: ${newRole === 'buyer' ? '采购方/业主' : '供应商/同行'}`);
+            };
+
+            return (
+                <div className="animate-fade-in bg-gray-50 pb-safe">
+                    <div className="h-40 bg-stone-900/90 relative">
+                        <div className="p-4 pt-10 text-white flex justify-between items-center">
+                            <h2 className="text-lg font-bold">我的</h2>
+                            <div className="space-x-4">
+                                <button className="active:opacity-70"><i className="fa-solid fa-gear"></i></button>
+                                <button className="active:opacity-70"><i className="fa-solid fa-bell"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="px-4 -mt-16">
+                        <div className="flex justify-between items-start bg-white p-4 rounded-xl shadow-lg">
+                            <div className="flex items-center">
+                                <img src={user.avatar} className="w-16 h-16 rounded-full border-4 border-white bg-white mr-4" />
+                                <div>
+                                    <h2 className="text-xl font-bold text-stone-900">{user.name}</h2>
+                                    <div className="text-xs text-gray-500 mt-1">ID: {user.id} · 广东 云浮</div>
+                                </div>
+                            </div>
+                            <button 
+                                className="mt-2 text-xs bg-brand-gold text-white px-3 py-1 rounded-full font-bold active:opacity-80 transition-opacity"
+                                onClick={toggleRole}
+                            >
+                                <i className="fa-solid fa-user-tag mr-1 text-[10px]"></i>
+                                {user.role === 'buyer' ? '业主身份' : '同行身份'}
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div className="p-4 space-y-4">
+                        <div className="bg-white rounded-xl shadow-sm grid grid-cols-4 divide-x divide-gray-100 p-4">
+                            <div className="text-center">
+                                <div className="text-xl font-bold text-stone-900">12</div>
+                                <div className="text-xs text-gray-500 mt-1">关注</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-xl font-bold text-stone-900">4</div>
+                                <div className="text-xs text-gray-500 mt-1">收藏</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-xl font-bold text-stone-900">2</div>
+                                <div className="text-xs text-gray-500 mt-1">获赞</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-xl font-bold text-stone-900">23</div>
+                                <div className="text-xs text-gray-500 mt-1">浏览</div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-xl shadow-sm divide-y divide-gray-100">
+                            <div className="p-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <Icon name="fa-file-invoice" className="text-lg text-gray-600 mr-3" />
+                                    <span className="font-bold text-stone-900">我的订单</span>
+                                </div>
+                                <Icon name="fa-chevron-right" className="text-gray-400" />
+                            </div>
+                            <div className="p-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <Icon name="fa-heart" className="text-lg text-gray-600 mr-3" />
+                                    <span className="font-bold text-stone-900">我的收藏</span>
+                                </div>
+                                <Icon name="fa-chevron-right" className="text-gray-400" />
+                            </div>
+                            <div className="p-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <Icon name="fa-clock-rotate-left" className="text-lg text-gray-600 mr-3" />
+                                    <span className="font-bold text-stone-900">浏览历史</span>
+                                </div>
+                                <Icon name="fa-chevron-right" className="text-gray-400" />
+                            </div>
+                            <div className="p-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <Icon name="fa-gear" className="text-lg text-gray-600 mr-3" />
+                                    <span className="font-bold text-stone-900">设置</span>
+                                </div>
+                                <Icon name="fa-chevron-right" className="text-gray-400" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // MESSAGE VIEW - Kept
+        const MessageView = ({ onNavigate, onChat }) => {
+            return (
+                <div className="animate-fade-in bg-gray-50 pb-safe">
+                    <div className="sticky top-0 bg-white z-40 px-4 pt-3 pb-3 border-b border-gray-100 shadow-sm">
+                        <h2 className="font-bold text-lg text-stone-900">消息</h2>
+                    </div>
+                    <div className="p-4 space-y-3">
+                        <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h3 className="font-bold text-sm text-stone-900 mb-3">最新消息</h3>
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer active:bg-gray-100" onClick={() => onChat({user: '云浮石材严选', role: 'supplier', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=YF'})}>
+                                    <div className="flex items-center">
+                                        <img src="https://api.dicebear.com/7.x/initials/svg?seed=YF" className="w-10 h-10 rounded-full mr-3" alt="" />
+                                        <div>
+                                            <div className="font-bold text-sm text-stone-900">云浮石材严选</div>
+                                            <div className="text-xs text-gray-500 mt-1">您好，您发布的鱼肚白信息我看到了...</div>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="text-xs text-gray-400">10:30</div>
+                                        <div className="w-5 h-5 bg-brand-red text-white text-[10px] rounded-full flex items-center justify-center mt-1">3</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm">
+                            <h3 className="font-bold text-sm text-stone-900 mb-3">系统通知</h3>
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer active:bg-gray-100">
+                                    <div className="flex items-center">
+                                        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                                            <Icon name="fa-bell" className="text-blue-600" />
+                                        </div>
+                                        <div>
+                                            <div className="font-bold text-sm text-stone-900">订单状态更新</div>
+                                            <div className="text-xs text-gray-500 mt-1">您的意大利鱼肚白订单已发货...</div>
+                                        </div>
+                                    </div>
+                                    <div className="text-xs text-gray-400">09:15</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // DemandModal Component - Kept (But Updated)
+        const DemandModal = ({ onClose, onSubmit }) => {
+            return (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end justify-center animate-in fade-in duration-300">
+                    <div className="bg-white w-full rounded-t-3xl p-8 pt-6 animate-in slide-in-from-bottom duration-300 pb-safe">
+                        <div className="w-16 h-1 bg-gray-200 rounded-full mx-auto mb-8"></div>
+                        <div className="space-y-6">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={() => onSubmit('post')} className="bg-white border-2 border-stone-900 rounded-xl p-5 flex flex-col items-center justify-center hover:bg-stone-50 transition-colors">
+                                    <div className="w-12 h-12 bg-stone-900 rounded-full flex items-center justify-center text-white mb-3">
+                                        <i className="fa-solid fa-image text-lg"></i>
+                                    </div>
+                                    <h3 className="font-bold text-stone-900">发布动态</h3>
+                                    <p className="text-xs text-gray-500 mt-1">分享石材相关内容</p>
+                                </button>
+                                <button onClick={() => onSubmit('demand')} className="bg-white border-2 border-stone-900 rounded-xl p-5 flex flex-col items-center justify-center hover:bg-stone-50 transition-colors">
+                                    <div className="w-12 h-12 bg-stone-900 rounded-full flex items-center justify-center text-white mb-3">
+                                        <i className="fa-solid fa-file-lines text-lg"></i>
+                                    </div>
+                                    <h3 className="font-bold text-stone-900">发布需求</h3>
+                                    <p className="text-xs text-gray-500 mt-1">求购石材或询价</p>
+                                </button>
+                            </div>
+                            <button onClick={onClose} className="w-full bg-gray-100 rounded-xl p-5 text-center font-bold text-stone-900 hover:bg-gray-200 transition-colors">
+                                取消
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // CommentsModal Component - Kept
+        const CommentsModal = ({ post, onClose, onAddComment }) => {
+            const [commentText, setCommentText] = useState('');
+            
+            const handleSubmit = () => {
+                if (!commentText.trim()) return;
+                onAddComment(post.id, commentText);
+                setCommentText('');
+            };
+            
+            return (
+                <div className="fixed inset-0 bg-gray-50 z-50 flex flex-col animate-slide-up">
+                    <div className="bg-white px-4 pt-3 pb-3 border-b border-gray-100 flex items-center justify-between sticky top-0">
+                        <button onClick={onClose} className="text-gray-600 active:text-stone-900">
+                            <i className="fa-solid fa-chevron-left text-lg"></i>
+                        </button>
+                        <h2 className="font-bold text-lg text-stone-900">评论 ({post.commentsCount})</h2>
+                        <button onClick={handleSubmit} className="text-sm font-bold text-brand-gold active:opacity-70">
+                            发送
+                        </button>
+                    </div>
+                    <div className="flex-1 p-4 overflow-y-auto hide-scrollbar">
+                        <div className="space-y-4">
+                            {post.comments.map((comment) => (
+                                <div key={comment.id} className="flex">
+                                    <img src={comment.avatar} className="w-8 h-8 rounded-full mr-3" alt="" />
+                                    <div>
+                                        <div className="bg-white p-3 rounded-xl shadow-sm">
+                                            <div className="font-bold text-sm text-stone-900">{comment.user}</div>
+                                            <div className="text-sm text-gray-700 mt-1">{comment.text}</div>
+                                            <div className="flex items-center mt-2">
+                                                <div className="text-xs text-gray-400">{comment.time}</div>
+                                                <div className="text-xs text-gray-500 ml-3 flex items-center">
+                                                    <Icon name="fa-heart" className="text-xs mr-1" />
+                                                    <span>0</span>
+                                                </div>
+                                                <div className="text-xs text-gray-500 ml-3">回复</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="bg-white p-4 border-t border-gray-100">
+                        <div className="flex items-center space-x-3">
+                            <img src={MOCK_USER.avatar} className="w-8 h-8 rounded-full" alt="" />
+                            <div className="flex-1">
+                                <input 
+                                    type="text" 
+                                    className="w-full bg-gray-100 rounded-full px-4 py-2 text-sm outline-none" 
+                                    placeholder="写下你的评论..." 
+                                    value={commentText}
+                                    onChange={(e) => setCommentText(e.target.value)}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- ReactDOM Render ---
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
